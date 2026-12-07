@@ -1,0 +1,31 @@
+{
+    "name":  "pixi-spine-mobile-optimizer",
+    "version":  "1.0.0",
+    "description":  "High-performance WebGL Mesh Batching, Ring-Buffered VBO/IBO/VAO, Spine Active-Bone/Constraint Pruning, Hardware Scissor Masking, and GPU Memory Leak Guard for PixiJS v4 \u0026 pixi-spine on mobile devices.",
+    "type":  "module",
+    "main":  "src/index.js",
+    "scripts":  {
+                    "test":  "node tests/verify.mjs"
+                },
+    "keywords":  [
+                     "pixijs",
+                     "pixi-spine",
+                     "webgl",
+                     "performance",
+                     "mobile",
+                     "mesh-batching",
+                     "ring-buffer",
+                     "skeletal-animation",
+                     "game-engine"
+                 ],
+    "license":  "MIT",
+    "author":  "jxudndhd \u003cjxudndhd@users.noreply.github.com\u003e",
+    "homepage":  "https://github.com/jxudndhd/pixi-spine-mobile-optimizer#readme",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/jxudndhd/pixi-spine-mobile-optimizer.git"
+                   },
+    "bugs":  {
+                 "url":  "https://github.com/jxudndhd/pixi-spine-mobile-optimizer/issues"
+             }
+}
