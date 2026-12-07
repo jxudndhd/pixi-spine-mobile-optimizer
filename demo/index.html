@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PixiJS + Spine Mobile Optimizer — Interactive Benchmark Demo</title>
+  <title>PixiJS + Spine Mobile Optimizer — Live WebGL Benchmark</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -22,250 +22,525 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 24px;
+      padding: 20px;
     }
-    .container { max-width: 1040px; margin: 0 auto; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .container { max-width: 1060px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 21px; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .gpu-badge {
+      display: inline-block; font-size: 12px; color: var(--accent);
+      background: rgba(88,166,255,0.1); border: 1px solid rgba(88,166,255,0.3);
+      padding: 4px 10px; border-radius: 6px; margin-bottom: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
     .controls {
-      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;
     }
     label.toggle {
       display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
       background: #0d1117; border: 1px solid var(--border);
-      padding: 8px 12px; border-radius: 8px; font-size: 13px;
+      padding: 7px 11px; border-radius: 8px; font-size: 13px;
     }
-    input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+    input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
     .slider-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
     .metrics {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px; margin-bottom: 14px;
     }
     .card {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 16px;
+      border-radius: 10px; padding: 12px 14px;
     }
-    .card .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .card .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card .label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .card .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
     canvas {
-      width: 100%; height: 280px; display: block;
+      width: 100%; height: 320px; display: block;
       background: #090c10; border: 1px solid var(--border); border-radius: 10px;
     }
-    .panel-title { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+    .panel-title { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+    .note {
+      margin-top: 12px; font-size: 12px; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; line-height: 1.5;
+    }
+    code { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>PixiJS + Spine Mobile Optimizer — Live Benchmark</h1>
-    <p class="sub">Simulates a 950-bone / 1,500-slot multi-outfit Spine character (120 visible slots per frame) to demonstrate Active-Slot Bone Pruning and Ring-Buffered Mesh Batching.</p>
+    <h1>pixi-spine-mobile-optimizer — Live WebGL1 Benchmark</h1>
+    <p class="sub">
+      Renders textured triangle meshes directly on your GPU using WebGL1 (<code>gl.bufferSubData</code> + <code>gl.drawElements</code>)
+      with the same 20-byte interleaved vertex layout (<code>x, y, u, v, ABGR</code>), 8-slot VBO/IBO ring buffer,
+      950-bone active-slot pruning, and hardware <code>gl.scissor()</code> clipping used in the library.
+    </p>
+    <div id="gpuBadge" class="gpu-badge">WebGL GPU: detecting...</div>
 
     <div class="controls">
-      <label class="toggle">
-        <input id="optPrune" type="checkbox" checked />
-        <span>Active-Slot Bone/Constraint Pruning</span>
-      </label>
       <label class="toggle">
         <input id="optBatch" type="checkbox" checked />
         <span>8-Ring WebGL Mesh Batching</span>
       </label>
+      <label class="toggle">
+        <input id="optPrune" type="checkbox" checked />
+        <span>Active-Bone Pruning (950-bone rig)</span>
+      </label>
+      <label class="toggle">
+        <input id="optScissor" type="checkbox" />
+        <span>Hardware <code>gl.scissor()</code> Cut-in Mask</span>
+      </label>
       <div class="slider-wrap">
-        <span>Active Slots: <strong id="activeSlotsLabel">120</strong> / 1500</span>
-        <input id="activeSlotsSlider" type="range" min="30" max="600" step="30" value="120" />
+        <span>Active Meshes: <strong id="meshCountLabel">240</strong></span>
+        <input id="meshSlider" type="range" min="60" max="1200" step="60" value="240" />
       </div>
     </div>
 
     <div class="metrics">
       <div class="card">
-        <div class="label">Simulated CPU Update</div>
-        <div class="value" id="mCpu" style="color: var(--green)">0.00 ms</div>
-        <div class="sub">Bone transforms + mesh packing</div>
-      </div>
-      <div class="card">
-        <div class="label">Bones Updated / Frame</div>
-        <div class="value" id="mBones" style="color: var(--accent)">0</div>
-        <div class="sub" id="mBonesSub">out of 950 total bones</div>
+        <div class="label">Real FPS</div>
+        <div class="value" id="mFps" style="color: var(--green)">--</div>
+        <div class="sub" id="mFrameMs">Submit time: 0.00 ms</div>
       </div>
       <div class="card">
         <div class="label">WebGL Draw Calls / Frame</div>
         <div class="value" id="mDraws" style="color: var(--orange)">0</div>
-        <div class="sub" id="mDrawsSub">Ring Buffer Slot: 0 / 8</div>
+        <div class="sub" id="mDrawsSub">gl.drawElements() calls</div>
       </div>
       <div class="card">
-        <div class="label">Pruner Cache Hit Rate</div>
-        <div class="value" id="mCache" style="color: var(--green)">0%</div>
-        <div class="sub">Zero-GC steady-state frames</div>
+        <div class="label">Bones Updated / Frame</div>
+        <div class="value" id="mBones" style="color: var(--accent)">0</div>
+        <div class="sub" id="mBonesSub">of 950 total bones</div>
+      </div>
+      <div class="card">
+        <div class="label">Triangles Drawn / Frame</div>
+        <div class="value" id="mTris" style="color: var(--text)">0</div>
+        <div class="sub" id="mRingSub">Ring Slot: 0 / 8</div>
       </div>
     </div>
 
     <div class="grid">
       <div>
-        <div class="panel-title">Bone Hierarchy Visualization (Green = Active & Updated, Dim = Pruned)</div>
-        <canvas id="rigCanvas" width="480" height="280"></canvas>
+        <div class="panel-title">Live WebGL1 Viewport (Actual GPU Mesh Rendering)</div>
+        <canvas id="glCanvas" width="600" height="320"></canvas>
       </div>
       <div>
-        <div class="panel-title">Frame CPU Cost History (ms — lower is better)</div>
-        <canvas id="chartCanvas" width="480" height="280"></canvas>
+        <div class="panel-title">Frame Submit Time History (CPU + WebGL calls, ms — lower is better)</div>
+        <canvas id="chartCanvas" width="420" height="320"></canvas>
       </div>
+    </div>
+
+    <div class="note">
+      <strong>How to test on your GPU:</strong> Raise <code>Active Meshes</code> to <code>960–1200</code>, then toggle
+      <code>8-Ring WebGL Mesh Batching</code> OFF vs ON to compare individual <code>gl.drawElements()</code> submissions
+      against single-batch ring-buffered uploads. Toggle <code>gl.scissor()</code> to see hardware viewport clipping with zero offscreen FBO passes.
     </div>
   </div>
 
   <script>
-    // Self-contained demo runner (mirrors src/spine-active-pruner.js & src/mesh-batch-renderer.js)
-    const TOTAL_BONES = 950;
-    const TOTAL_SLOTS = 1500;
-    const RING_SIZE = 8;
+    (function () {
+      'use strict';
 
-    // Build synthetic 950-bone tree with 10 outfit/pose subtrees
-    const bones = [];
-    for (let i = 0; i < TOTAL_BONES; i++) {
-      const parentIdx = i === 0 ? -1 : (i < 20 ? 0 : Math.floor((i - 1) / 3));
-      bones.push({
-        data: { index: i },
-        parent: parentIdx >= 0 ? bones[parentIdx] : null,
-        x: (i % 38) * 12 + 16,
-        y: Math.floor(i / 38) * 10 + 16,
-        rot: 0,
-        a: 1, b: 0, c: 0, d: 1, wx: 0, wy: 0,
-        updateWorldTransform() {
-          // Simulate 2D affine matrix transform cost
-          const rad = this.rot;
-          const cos = Math.cos(rad), sin = Math.sin(rad);
-          if (this.parent) {
-            this.a = this.parent.a * cos - this.parent.b * sin;
-            this.b = this.parent.a * sin + this.parent.b * cos;
-            this.wx = this.parent.wx + this.x * this.parent.a;
-            this.wy = this.parent.wy + this.y * this.parent.d;
-          } else {
-            this.a = cos; this.b = sin; this.wx = this.x; this.wy = this.y;
+      const glCanvas = document.getElementById('glCanvas');
+      const chartCanvas = document.getElementById('chartCanvas');
+      const chartCtx = chartCanvas.getContext('2d');
+      const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
+
+      if (!gl) {
+        document.getElementById('gpuBadge').textContent = 'WebGL1 is unavailable in this browser.';
+        return;
+      }
+
+      // Report real GPU renderer string when available
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      document.getElementById('gpuBadge').textContent = 'WebGL1 GPU: ' + gpuName;
+
+      // Exact same 20-byte interleaved batch shader layout as src/mesh-batch-renderer.js
+      const VS_SRC = [
+        'attribute vec2 aVertexPosition;',
+        'attribute vec2 aTextureCoord;',
+        'attribute vec4 aColor;',
+        'uniform vec2 uResolution;',
+        'varying vec2 vTextureCoord;',
+        'varying vec4 vColor;',
+        'void main(void) {',
+        '  vec2 clip = (aVertexPosition / uResolution) * 2.0 - 1.0;',
+        '  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);',
+        '  vTextureCoord = aTextureCoord;',
+        '  vColor = aColor;',
+        '}',
+      ].join('\n');
+
+      const FS_SRC = [
+        'precision mediump float;',
+        'varying vec2 vTextureCoord;',
+        'varying vec4 vColor;',
+        'uniform sampler2D uSampler;',
+        'void main(void) {',
+        '  gl_FragColor = texture2D(uSampler, vTextureCoord) * vColor;',
+        '}',
+      ].join('\n');
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(s));
+        }
+        return s;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, VS_SRC));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(program));
+      }
+      gl.useProgram(program);
+
+      const locPos = gl.getAttribLocation(program, 'aVertexPosition');
+      const locUv = gl.getAttribLocation(program, 'aTextureCoord');
+      const locCol = gl.getAttribLocation(program, 'aColor');
+      const locRes = gl.getUniformLocation(program, 'uResolution');
+      const locSamp = gl.getUniformLocation(program, 'uSampler');
+
+      gl.enableVertexAttribArray(locPos);
+      gl.enableVertexAttribArray(locUv);
+      gl.enableVertexAttribArray(locCol);
+
+      // Build a real 128x128 procedural WebGL texture atlas (2x2 shaded tiles)
+      function createAtlasTexture() {
+        const size = 128;
+        const data = new Uint8Array(size * size * 4);
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const tx = x % 64, ty = y % 64;
+            const dx = (tx - 32) / 32, dy = (ty - 32) / 32;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const border = tx < 3 || tx > 60 || ty < 3 || ty > 60;
+            const idx = (y * size + x) * 4;
+            const shade = Math.max(0.35, 1.0 - dist * 0.55);
+            const q = (y >= 64 ? 2 : 0) + (x >= 64 ? 1 : 0);
+            const base = [
+              [88, 166, 255],
+              [63, 185, 80],
+              [210, 153, 34],
+              [188, 140, 255],
+            ][q];
+            const boost = border ? 1.25 : shade;
+            data[idx] = Math.min(255, (base[0] * boost) | 0);
+            data[idx + 1] = Math.min(255, (base[1] * boost) | 0);
+            data[idx + 2] = Math.min(255, (base[2] * boost) | 0);
+            data[idx + 3] = dist > 0.96 ? 0 : 235;
           }
         }
-      });
-    }
-
-    const slots = [];
-    for (let i = 0; i < TOTAL_SLOTS; i++) {
-      const boneIdx = (i * 7) % TOTAL_BONES;
-      slots.push({ bone: bones[boneIdx], attachment: { name: 'mesh_' + i, texId: i % 2 } });
-    }
-
-    const activeBoneMask = new Uint8Array(TOTAL_BONES);
-    let prevActiveCount = -1;
-    let cacheHits = 0, cacheRebuilds = 0;
-    let ringIdx = 0;
-    const history = [];
-
-    const optPrune = document.getElementById('optPrune');
-    const optBatch = document.getElementById('optBatch');
-    const slider = document.getElementById('activeSlotsSlider');
-    const activeSlotsLabel = document.getElementById('activeSlotsLabel');
-    const rigCtx = document.getElementById('rigCanvas').getContext('2d');
-    const chartCtx = document.getElementById('chartCanvas').getContext('2d');
-
-    slider.addEventListener('input', () => {
-      activeSlotsLabel.textContent = slider.value;
-    });
-
-    function markBone(b) {
-      while (b) {
-        const idx = b.data.index;
-        if (activeBoneMask[idx]) break;
-        activeBoneMask[idx] = 1;
-        b = b.parent;
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        return tex;
       }
-    }
 
-    let tick = 0;
-    function frame() {
-      tick++;
-      const activeCount = Number(slider.value);
-      const usePrune = optPrune.checked;
-      const useBatch = optBatch.checked;
+      const atlasTex = createAtlasTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+      gl.uniform1i(locSamp, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-      const t0 = performance.now();
+      // Real 8-slot VBO / IBO ring buffer matching src/mesh-batch-renderer.js
+      const MAX_VERTS = 16384;
+      const MAX_INDICES = 49152;
+      const RING_SIZE = 8;
 
-      // Repeat 12x to make sub-millisecond JS timing measurable smoothly on desktop CPUs
-      let updatedBones = 0;
-      let drawCalls = 0;
-      for (let iter = 0; iter < 12; iter++) {
+      const batchBuf = new ArrayBuffer(MAX_VERTS * 20);
+      const batchF32 = new Float32Array(batchBuf);
+      const batchU32 = new Uint32Array(batchBuf);
+      const batchIdx = new Uint16Array(MAX_INDICES);
+
+      const vbos = [];
+      const ibos = [];
+      for (let i = 0; i < RING_SIZE; i++) {
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, batchBuf.byteLength, gl.STREAM_DRAW);
+        vbos.push(vbo);
+
+        const ibo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, batchIdx.byteLength, gl.STREAM_DRAW);
+        ibos.push(ibo);
+      }
+
+      // Single-mesh scratch buffers for unbatched mode comparison
+      const singleBuf = new ArrayBuffer(4 * 20);
+      const singleF32 = new Float32Array(singleBuf);
+      const singleU32 = new Uint32Array(singleBuf);
+      const singleIdx = new Uint16Array([0, 1, 2, 0, 2, 3]);
+      const singleVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, singleVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, singleBuf.byteLength, gl.STREAM_DRAW);
+      const singleIbo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, singleIbo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, singleIdx, gl.STATIC_DRAW);
+
+      function bindInterleavedLayout(vbo, ibo) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 20, 0);
+        gl.vertexAttribPointer(locUv, 2, gl.FLOAT, false, 20, 8);
+        gl.vertexAttribPointer(locCol, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      }
+
+      // Build 950-bone skeleton hierarchy driving the rendered meshes
+      const TOTAL_BONES = 950;
+      const bones = [];
+      for (let i = 0; i < TOTAL_BONES; i++) {
+        const parent = i === 0 ? null : bones[Math.floor((i - 1) / 3)];
+        bones.push({
+          idx: i,
+          parent,
+          x: (i % 38) * 15 + 20,
+          y: Math.floor(i / 38) * 12 + 16,
+          rot: 0,
+          cos: 1,
+          sin: 0,
+          wx: 0,
+          wy: 0,
+          updateWorld() {
+            const c = Math.cos(this.rot);
+            const s = Math.sin(this.rot);
+            this.cos = c;
+            this.sin = s;
+            this.wx = this.x + s * 6;
+            this.wy = this.y + (c - 1) * 6;
+          },
+        });
+      }
+
+      const activeBoneMask = new Uint8Array(TOTAL_BONES);
+      let cachedMeshCount = -1;
+      let activeBoneCount = 0;
+
+      function markBoneChain(b) {
+        while (b) {
+          if (activeBoneMask[b.idx]) break;
+          activeBoneMask[b.idx] = 1;
+          activeBoneCount++;
+          b = b.parent;
+        }
+      }
+
+      function prepareActiveBones(meshCount) {
+        if (cachedMeshCount === meshCount) return;
+        cachedMeshCount = meshCount;
+        activeBoneMask.fill(0);
+        activeBoneCount = 0;
+        for (let i = 0; i < meshCount; i++) {
+          markBoneChain(bones[i % TOTAL_BONES]);
+        }
+      }
+
+      // UI bindings
+      const optBatch = document.getElementById('optBatch');
+      const optPrune = document.getElementById('optPrune');
+      const optScissor = document.getElementById('optScissor');
+      const meshSlider = document.getElementById('meshSlider');
+      const meshCountLabel = document.getElementById('meshCountLabel');
+      meshSlider.addEventListener('input', () => {
+        meshCountLabel.textContent = meshSlider.value;
+      });
+
+      let ringSlot = 0;
+      let tick = 0;
+      let fpsFrames = 0;
+      let fpsLast = performance.now();
+      let currentFps = 60;
+      const history = [];
+
+      function renderFrame(now) {
+        tick++;
+        fpsFrames++;
+        if (now - fpsLast >= 400) {
+          currentFps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+          fpsFrames = 0;
+          fpsLast = now;
+        }
+
+        const meshCount = Number(meshSlider.value);
+        const useBatch = optBatch.checked;
+        const usePrune = optPrune.checked;
+        const useScissor = optScissor.checked;
+
+        const t0 = performance.now();
+
+        // 1. Skeleton bone updates (Pruned vs Full 950 bones)
+        let bonesUpdated = 0;
         if (usePrune) {
-          if (prevActiveCount !== activeCount) {
-            activeBoneMask.fill(0);
-            for (let i = 0; i < activeCount; i++) markBone(slots[i].bone);
-            prevActiveCount = activeCount;
-            cacheRebuilds++;
-          } else if (iter === 0) {
-            cacheHits++;
-          }
-          updatedBones = 0;
+          prepareActiveBones(meshCount);
           for (let i = 0; i < TOTAL_BONES; i++) {
             if (!activeBoneMask[i]) continue;
-            bones[i].rot = Math.sin(tick * 0.04 + i * 0.01) * 0.2;
-            bones[i].updateWorldTransform();
-            updatedBones++;
+            bones[i].rot = Math.sin(tick * 0.05 + i * 0.13) * 0.5;
+            bones[i].updateWorld();
+            bonesUpdated++;
           }
         } else {
-          updatedBones = TOTAL_BONES;
           for (let i = 0; i < TOTAL_BONES; i++) {
-            bones[i].rot = Math.sin(tick * 0.04 + i * 0.01) * 0.2;
-            bones[i].updateWorldTransform();
+            bones[i].rot = Math.sin(tick * 0.05 + i * 0.13) * 0.5;
+            bones[i].updateWorld();
+          }
+          bonesUpdated = TOTAL_BONES;
+        }
+
+        // 2. WebGL clear + optional hardware gl.scissor() rectangular cut-in mask
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0.035, 0.047, 0.063, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(locRes, glCanvas.width, glCanvas.height);
+
+        if (useScissor) {
+          // Hardware gl.scissor() clipping rectangle — 0 offscreen FBOs!
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(110, 45, 380, 230);
+          gl.clearColor(0.06, 0.09, 0.13, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+
+        // 3. Submit animated quads (Batched 8-Ring VBO/IBO vs Unbatched per-mesh drawElements)
+        let drawCalls = 0;
+        let triangles = meshCount * 2;
+        const half = 9;
+
+        if (useBatch) {
+          let vCount = 0;
+          let iCount = 0;
+
+          const flushBatch = () => {
+            if (iCount === 0) return;
+            const vbo = vbos[ringSlot];
+            const ibo = ibos[ringSlot];
+            ringSlot = (ringSlot + 1) % RING_SIZE;
+
+            bindInterleavedLayout(vbo, ibo);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, batchF32.subarray(0, vCount * 5));
+            gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, batchIdx.subarray(0, iCount));
+            gl.drawElements(gl.TRIANGLES, iCount, gl.UNSIGNED_SHORT, 0);
+            drawCalls++;
+            vCount = 0;
+            iCount = 0;
+          };
+
+          for (let i = 0; i < meshCount; i++) {
+            if (vCount + 4 > MAX_VERTS || iCount + 6 > MAX_INDICES) flushBatch();
+            const b = bones[i % TOTAL_BONES];
+            const cx = b.wx + ((i >= TOTAL_BONES) ? 6 : 0);
+            const cy = b.wy + ((i >= TOTAL_BONES) ? 4 : 0);
+            const c = b.cos * half;
+            const s = b.sin * half;
+            const u0 = (i & 1) ? 0.5 : 0.0;
+            const v0 = (i & 2) ? 0.5 : 0.0;
+            const u1 = u0 + 0.5;
+            const v1 = v0 + 0.5;
+            const col = 0xe8ffffff >>> 0;
+
+            let off = vCount * 5;
+            batchF32[off] = cx - c + s; batchF32[off + 1] = cy - s - c; batchF32[off + 2] = u0; batchF32[off + 3] = v0; batchU32[off + 4] = col; off += 5;
+            batchF32[off] = cx + c + s; batchF32[off + 1] = cy + s - c; batchF32[off + 2] = u1; batchF32[off + 3] = v0; batchU32[off + 4] = col; off += 5;
+            batchF32[off] = cx + c - s; batchF32[off + 1] = cy + s + c; batchF32[off + 2] = u1; batchF32[off + 3] = v1; batchU32[off + 4] = col; off += 5;
+            batchF32[off] = cx - c - s; batchF32[off + 1] = cy - s + c; batchF32[off + 2] = u0; batchF32[off + 3] = v1; batchU32[off + 4] = col;
+
+            batchIdx[iCount] = vCount;
+            batchIdx[iCount + 1] = vCount + 1;
+            batchIdx[iCount + 2] = vCount + 2;
+            batchIdx[iCount + 3] = vCount;
+            batchIdx[iCount + 4] = vCount + 2;
+            batchIdx[iCount + 5] = vCount + 3;
+
+            vCount += 4;
+            iCount += 6;
+          }
+          flushBatch();
+        } else {
+          bindInterleavedLayout(singleVbo, singleIbo);
+          for (let i = 0; i < meshCount; i++) {
+            const b = bones[i % TOTAL_BONES];
+            const cx = b.wx + ((i >= TOTAL_BONES) ? 6 : 0);
+            const cy = b.wy + ((i >= TOTAL_BONES) ? 4 : 0);
+            const c = b.cos * half;
+            const s = b.sin * half;
+            const u0 = (i & 1) ? 0.5 : 0.0;
+            const v0 = (i & 2) ? 0.5 : 0.0;
+            const u1 = u0 + 0.5;
+            const v1 = v0 + 0.5;
+            const col = 0xe8ffffff >>> 0;
+
+            singleF32[0] = cx - c + s; singleF32[1] = cy - s - c; singleF32[2] = u0; singleF32[3] = v0; singleU32[4] = col;
+            singleF32[5] = cx + c + s; singleF32[6] = cy + s - c; singleF32[7] = u1; singleF32[8] = v0; singleU32[9] = col;
+            singleF32[10] = cx + c - s; singleF32[11] = cy + s + c; singleF32[12] = u1; singleF32[13] = v1; singleU32[14] = col;
+            singleF32[15] = cx - c - s; singleF32[16] = cy - s + c; singleF32[17] = u0; singleF32[18] = v1; singleU32[19] = col;
+
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, singleF32);
+            gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+            drawCalls++;
           }
         }
 
-        // Simulate mesh submission: unbatched = 1 draw call per slot; batched = 2 draw calls (2 atlases)
-        drawCalls = useBatch ? 2 : activeCount;
+        const submitMs = performance.now() - t0;
+        history.push(submitMs);
+        if (history.length > 140) history.shift();
+
+        // Update UI metrics
+        document.getElementById('mFps').textContent = String(currentFps);
+        document.getElementById('mFps').style.color = currentFps >= 55 ? 'var(--green)' : (currentFps >= 35 ? 'var(--orange)' : 'var(--red)');
+        document.getElementById('mFrameMs').textContent = 'Submit time: ' + submitMs.toFixed(2) + ' ms';
+        document.getElementById('mDraws').textContent = String(drawCalls);
+        document.getElementById('mDraws').style.color = drawCalls <= 4 ? 'var(--green)' : 'var(--red)';
+        document.getElementById('mDrawsSub').textContent = useBatch ? 'Batched via 8-slot VBO/IBO ring' : '1 gl.drawElements() per mesh';
+        document.getElementById('mBones').textContent = String(bonesUpdated);
+        document.getElementById('mBonesSub').textContent = Math.round((1 - bonesUpdated / TOTAL_BONES) * 100) + '% skipped of ' + TOTAL_BONES;
+        document.getElementById('mTris').textContent = String(triangles);
+        document.getElementById('mRingSub').textContent = useBatch ? ('Ring Slot: ' + ringSlot + ' / ' + RING_SIZE) : 'Ring Buffer disabled';
+
+        // Draw live submit-time chart
+        chartCtx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+        const maxMs = Math.max(4, ...history);
+        chartCtx.strokeStyle = '#30363d';
+        chartCtx.lineWidth = 1;
+        chartCtx.beginPath();
+        chartCtx.moveTo(0, 290); chartCtx.lineTo(chartCanvas.width, 290);
+        chartCtx.stroke();
+
+        chartCtx.fillStyle = '#8b949e';
+        chartCtx.font = '11px ui-monospace, monospace';
+        chartCtx.fillText(maxMs.toFixed(1) + ' ms', 8, 16);
+        chartCtx.fillText('0 ms', 8, 286);
+
+        chartCtx.strokeStyle = useBatch ? '#3fb950' : '#f85149';
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = (i / 140) * chartCanvas.width;
+          const y = 290 - (history[i] / maxMs) * 260;
+          if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+
+        requestAnimationFrame(renderFrame);
       }
-      if (useBatch) ringIdx = (ringIdx + drawCalls) % RING_SIZE;
 
-      const elapsed = performance.now() - t0;
-      history.push(elapsed);
-      if (history.length > 140) history.shift();
-
-      // Update metrics
-      document.getElementById('mCpu').textContent = elapsed.toFixed(2) + ' ms';
-      document.getElementById('mCpu').style.color = elapsed < 1.2 ? 'var(--green)' : (elapsed < 3 ? 'var(--orange)' : 'var(--red)');
-      document.getElementById('mBones').textContent = updatedBones;
-      const pctSaved = ((1 - updatedBones / TOTAL_BONES) * 100).toFixed(0);
-      document.getElementById('mBonesSub').textContent = `${pctSaved}% pruned of ${TOTAL_BONES} bones`;
-      document.getElementById('mDraws').textContent = drawCalls;
-      document.getElementById('mDrawsSub').textContent = useBatch ? `8-Ring Buffer Slot: ${ringIdx} / ${RING_SIZE}` : 'Unbatched (1 draw call / mesh)';
-      const totalLookups = cacheHits + cacheRebuilds;
-      document.getElementById('mCache').textContent = totalLookups ? ((cacheHits / totalLookups) * 100).toFixed(1) + '%' : '0%';
-
-      // Draw rig map
-      rigCtx.clearRect(0, 0, 480, 280);
-      for (let i = 0; i < TOTAL_BONES; i++) {
-        const active = !usePrune || activeBoneMask[i] === 1;
-        rigCtx.fillStyle = active ? '#3fb950' : '#21262d';
-        const dx = active ? Math.sin(tick * 0.08 + i * 0.2) * 1.2 : 0;
-        rigCtx.fillRect(bones[i].x + dx, bones[i].y, active ? 5 : 4, active ? 5 : 4);
-      }
-
-      // Draw frame time chart
-      chartCtx.clearRect(0, 0, 480, 280);
-      const maxMs = Math.max(4, ...history);
-      chartCtx.strokeStyle = '#30363d';
-      chartCtx.beginPath();
-      chartCtx.moveTo(0, 240); chartCtx.lineTo(480, 240);
-      chartCtx.stroke();
-
-      chartCtx.strokeStyle = usePrune && useBatch ? '#3fb950' : '#f85149';
-      chartCtx.lineWidth = 2;
-      chartCtx.beginPath();
-      history.forEach((v, idx) => {
-        const x = (idx / 140) * 480;
-        const y = 260 - (v / maxMs) * 230;
-        if (idx === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
-      });
-      chartCtx.stroke();
-
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+      requestAnimationFrame(renderFrame);
+    })();
   </script>
 </body>
 </html>

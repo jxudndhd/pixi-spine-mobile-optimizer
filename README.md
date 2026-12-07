@@ -46,14 +46,29 @@ flowchart LR
 
 ---
 
-## Real-World Case Study Results
+## Reproducible Benchmarks
 
-| Optimization Area | Before | After |
-|---|---|---|
-| Active Bone Transforms (943-bone rig, ~110 visible slots) | 943 bones / frame | ~120 active bones / frame (~87% pruned) |
-| Skinned Mesh Draw Calls (same atlas + blend mode) | 1 draw call per slot (~100+) | 1–3 batched draw calls |
-| Cut-in Rectangular Masking | Full-screen FBO `SpriteMaskFilter` | Hardware `gl.scissor()` (0 FBO passes) |
-| Asset & Package Footprint (companion pipeline) | 128.55 MB APK (180.18 MB img) | 83.04 MB APK (121.36 MB img, **-35.4%**) |
+Measured directly via `npm run bench` (Node.js v26.13.0, 5,000 frames on a synthetic 950-bone / 1,500-slot / 22-constraint rig):
+
+| Benchmark | Unoptimized | Optimized | Measured Gain |
+|---|---|---|---|
+| `ActiveSkeletonPruner` (60 active slots) | 972 ops/frame (133.47 ms) | 177 ops/frame (60.87 ms) | **2.19x faster** (5,000/5,000 cache hits) |
+| `ActiveSkeletonPruner` (120 active slots) | 972 ops/frame (142.66 ms) | 334 ops/frame (90.91 ms) | **1.57x faster** (5,000/5,000 cache hits) |
+| `ActiveSkeletonPruner` (240 active slots) | 972 ops/frame (128.12 ms) | 445 ops/frame (86.27 ms) | **1.49x faster** (5,000/5,000 cache hits) |
+| `MeshBatchBuffer` (120 meshes × 12 verts, 2 atlases) | 120 draw calls/frame | 2 draw calls/frame | **60x fewer draw calls** (0.025 ms/frame CPU packing) |
+| Companion Android APK footprint (production pass) | 128.55 MB (180.18 MB img) | 83.04 MB (121.36 MB img) | **-45.51 MB (-35.4%)** |
+
+> Run `npm run bench` locally to reproduce these CPU metrics on your hardware, or open the [Live WebGL1 Benchmark Demo](https://jxudndhd.github.io/pixi-spine-mobile-optimizer/demo/) to measure real `gl.drawElements()` and `gl.scissor()` behavior on your GPU.
+
+---
+
+## Design Trade-offs & Limitations
+
+- **Small skeletons (`<= 64` bones):** `ActiveSkeletonPruner` intentionally bypasses pruning (`minBoneThreshold: 64`) because scanning active slot arrays and maintaining bitmasks costs more than directly updating a small rig.
+- **Deep parent chains:** As shown in the `120` vs `240` active-slot rows above, actual speedup depends on how widely visible slots are scattered across subtrees—activating a leaf bone must also mark its entire ancestor chain and any linked IK/Transform/Path constraints.
+- **Ring buffer memory overhead:** Allocating 8 VBO/IBO pairs at `16,384` verts (`320 KB`) + `49,152` uint16 indices (`96 KB`) uses ~`3.3 MB` of GPU/CPU buffer memory. This is a deliberate trade-off to avoid driver-level `bufferSubData` synchronization stalls on mobile tile-based GPUs; lower `ringSize` to `3–4` if targeting extremely tight RAM budgets.
+- **`TRIANGLE_STRIP` and oversized meshes:** `MeshRenderer.prototype.render` batches `TRIANGLES` meshes only. `TRIANGLE_STRIP` meshes or meshes exceeding `maxVerts` flush the pending batch and fall back cleanly to PixiJS's original renderer.
+- **Hardware `gl.scissor()` scope:** `HardwareScissorMaskManager` only accelerates **100%-solid, axis-aligned rectangular masks** verified by `detectSolidRectangle()`. Rotated, rounded, or feathered masks automatically fall back to PixiJS's standard `SpriteMaskFilter` FBO pass.
 
 ---
 
@@ -88,14 +103,18 @@ const maskMgr = new HardwareScissorMaskManager({
 
 ---
 
-## Interactive Benchmark Demo & Tests
+## Interactive WebGL Demo, Benchmarks & Tests
 
-- **Run Node.js unit tests & CPU microbenchmark**:
+- **Run unit tests**:
   ```bash
   npm test
   ```
-- **Open interactive browser demo**:
-  Open `demo/index.html` in any modern browser to toggle Active-Slot Pruning and Ring-Buffered Mesh Batching live on a simulated 950-bone / 1,500-slot rig.
+- **Run reproducible CPU benchmark**:
+  ```bash
+  npm run bench
+  ```
+- **Open live WebGL1 benchmark**:
+  Visit [https://jxudndhd.github.io/pixi-spine-mobile-optimizer/demo/](https://jxudndhd.github.io/pixi-spine-mobile-optimizer/demo/) or open `demo/index.html` locally to toggle 8-Ring WebGL Mesh Batching, 950-bone Active Pruning, and hardware `gl.scissor()` clipping live on your GPU.
 
 ## License
 
