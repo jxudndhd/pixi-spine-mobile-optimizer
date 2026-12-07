@@ -15,7 +15,7 @@ Built from real-world mobile profiling of a heavy 2D skeletal animation app (`94
 ```mermaid
 flowchart LR
     A["Spine Skeleton (940+ Bones / 1,500+ Slots)"] --> B["ActiveSkeletonPruner\n(O(active) Cache + Uint8Array Mask)"]
-    B -->|"Updates only ~12% active bones & constraints"| C["MeshBatchBuffer\n(20B Interleaved Verts + 8-Slot VBO/IBO/VAO Ring)"]
+    B -->|"Updates only active bones & constraints\n(177-445 / 972 ops in bench)"| C["MeshBatchBuffer\n(20B Interleaved Verts + 8-Slot VBO/IBO/VAO Ring)"]
     C -->|"1 Draw Call per Atlas + BlendMode"| D["WebGL Renderer"]
     E["Rectangular Cut-in Masks"] --> F["HardwareScissorMaskManager\n(gl.scissor Fast Path)"]
     F -->|"Zero Offscreen FBO"| D
@@ -66,7 +66,7 @@ Measured directly via `npm run bench` (Node.js v26.13.0, 5,000 frames on a synth
 
 - **Small skeletons (`<= 64` bones):** `ActiveSkeletonPruner` intentionally bypasses pruning (`minBoneThreshold: 64`) because scanning active slot arrays and maintaining bitmasks costs more than directly updating a small rig.
 - **Deep parent chains:** As shown in the `120` vs `240` active-slot rows above, actual speedup depends on how widely visible slots are scattered across subtrees—activating a leaf bone must also mark its entire ancestor chain and any linked IK/Transform/Path constraints.
-- **Ring buffer memory overhead:** Allocating 8 VBO/IBO pairs at `16,384` verts (`320 KB`) + `49,152` uint16 indices (`96 KB`) uses ~`3.3 MB` of GPU/CPU buffer memory. This is a deliberate trade-off to avoid driver-level `bufferSubData` synchronization stalls on mobile tile-based GPUs; lower `ringSize` to `3–4` if targeting extremely tight RAM budgets.
+- **Ring buffer memory overhead:** Allocating 8 VBO/IBO pairs at `16,384` verts (`320 KB`) + `49,152` uint16 indices (`96 KB`) uses `3.25 MB` (`3,407,872` bytes) of GPU/CPU buffer memory. This is a deliberate trade-off to avoid driver-level `bufferSubData` synchronization stalls on mobile tile-based GPUs; lower `ringSize` to `3–4` if targeting extremely tight RAM budgets.
 - **`TRIANGLE_STRIP` and oversized meshes:** `MeshRenderer.prototype.render` batches `TRIANGLES` meshes only. `TRIANGLE_STRIP` meshes or meshes exceeding `maxVerts` flush the pending batch and fall back cleanly to PixiJS's original renderer.
 - **Hardware `gl.scissor()` scope:** `HardwareScissorMaskManager` only accelerates **100%-solid, axis-aligned rectangular masks** verified by `detectSolidRectangle()`. Rotated, rounded, or feathered masks automatically fall back to PixiJS's standard `SpriteMaskFilter` FBO pass.
 
